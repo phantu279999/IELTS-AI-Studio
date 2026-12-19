@@ -1,0 +1,92 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ielts}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ielts}
+      POSTGRES_DB: ${POSTGRES_DB:-ielts_db}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ielts} -d ${POSTGRES_DB:-ielts_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://ielts:ielts@postgres:5432/ielts_db}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+      LLM_FALLBACK_ORDER: ${LLM_FALLBACK_ORDER:-groq,gemini}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
+      GROQ_STT_MODEL: ${GROQ_STT_MODEL:-whisper-large-v3-turbo}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      VISION_PROVIDER: ${VISION_PROVIDER:-auto}
+      VISION_MODEL: ${VISION_MODEL:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash}
+      GEMINI_THINKING_BUDGET_RUBRIC: ${GEMINI_THINKING_BUDGET_RUBRIC:-2048}
+      GEMINI_THINKING_BUDGET_EXPLANATION: ${GEMINI_THINKING_BUDGET_EXPLANATION:-0}
+      GEMINI_MAX_RETRIES: ${GEMINI_MAX_RETRIES:-3}
+      ENABLE_RETRY_WORKER: ${ENABLE_RETRY_WORKER:-true}
+      RETRY_POLL_INTERVAL_SECONDS: ${RETRY_POLL_INTERVAL_SECONDS:-30}
+      RETRY_DELAY_SECONDS: ${RETRY_DELAY_SECONDS:-120}
+      MAX_SCORING_RETRIES: ${MAX_SCORING_RETRIES:-3}
+      AUDIO_STORAGE_BACKEND: ${AUDIO_STORAGE_BACKEND:-local}
+      AUDIO_STORAGE_DIR: ${AUDIO_STORAGE_DIR:-/app/storage/audio}
+      STT_PROVIDER: ${STT_PROVIDER:-mock}
+      PRONUNCIATION_PROVIDER: ${PRONUNCIATION_PROVIDER:-mock}
+      ASR_CONFIDENCE_THRESHOLD: ${ASR_CONFIDENCE_THRESHOLD:-0.75}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-super-secret-change-in-production-32bytes}
+      JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-30}
+      REFRESH_TOKEN_EXPIRE_DAYS: ${REFRESH_TOKEN_EXPIRE_DAYS:-7}
+      DEFAULT_ADMIN_EMAIL: ${DEFAULT_ADMIN_EMAIL:-admin@ielts.local}
+      DEFAULT_ADMIN_USERNAME: ${DEFAULT_ADMIN_USERNAME:-admin}
+      DEFAULT_ADMIN_PASSWORD: ${DEFAULT_ADMIN_PASSWORD:-Admin123456!}
+    ports:
+      - "8000:8000"
+    volumes:
+      - speaking_audio:/app/storage/audio
+      - vocabulary_audio:/app/storage/tts
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000/api/v1}
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000/api/v1}
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
+  speaking_audio:
+  vocabulary_audio:

@@ -1,0 +1,74 @@
+name: Classroom production
+"on":
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          for f in deployment/*.sh; do bash -n "$f"; done
+          cd backend
+          python -m pip install -r requirements.txt
+          python -m pytest -q
+      - run: |
+          cd frontend
+          npm ci
+          npm audit --omit=dev --audit-level=high
+          node study-check.cjs
+          node vocab-check.cjs
+          npm run build
+  stack:
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash deployment/ci.sh
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.DEPLOY_ENABLED == 'true'
+    needs: stack
+    concurrency:
+      group: classroom-production
+      cancel-in-progress: false
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Deploy verified revision
+        env:
+          HOST: ${{ secrets.VPS_HOST }}
+          LOGIN: ${{ secrets.VPS_USER }}
+          KEY: ${{ secrets.VPS_SSH_KEY }}
+          HOST_KEYS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          set -eu
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/deploy
+          printf '%s\n' "$HOST_KEYS" > ~/.ssh/known_hosts
+          ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -i ~/.ssh/deploy "$LOGIN@$HOST" "bash -se -- $GITHUB_SHA" <<'REMOTE'
+          set -euo pipefail
+          cd "$HOME/ProjectLearnEN"
+          git fetch origin main
+          test "$(git rev-parse FETCH_HEAD)" = "$1"
+          git merge --ff-only "$1"
+          test "$(git rev-parse HEAD)" = "$1"
+          bash deployment/deploy.sh
+          REMOTE

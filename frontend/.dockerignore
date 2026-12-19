@@ -1,0 +1,8 @@
+node_modules
+.next
+.env*
+*.tsbuildinfo
+Writing-Demo.html
+Writing-Charts-Demo.html
+
+*Demo.html

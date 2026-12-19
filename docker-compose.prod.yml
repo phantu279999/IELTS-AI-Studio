@@ -1,0 +1,108 @@
+x-log: &logs
+  driver: json-file
+  options: {max-size: "10m", max-file: "4"}
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    logging: *logs
+    environment:
+      POSTGRES_USER: ielts
+      POSTGRES_DB: ielts_db
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?generate production secrets}
+    volumes: [postgres_data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U ielts -d ielts_db"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    logging: *logs
+    command: ["redis-server","--appendonly","yes","--maxmemory","256mb","--maxmemory-policy","noeviction"]
+    volumes: [redis_data:/data]
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  backend:
+    user: "10001:10001"
+    build: ./backend
+    image: projectlearnen-api:${RELEASE:-manual}
+    restart: unless-stopped
+    logging: *logs
+    init: true
+    security_opt: [no-new-privileges:true]
+    command: ["uvicorn","app.main:app","--host","0.0.0.0","--port","8000","--proxy-headers","--forwarded-allow-ips","*","--no-access-log"]
+    environment:
+      PRODUCTION: "true"
+      DATABASE_URL: postgresql+asyncpg://ielts:${POSTGRES_PASSWORD:?}@postgres:5432/ielts_db
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?}
+      DEFAULT_ADMIN_PASSWORD: ${DEFAULT_ADMIN_PASSWORD:?}
+      DEFAULT_ADMIN_EMAIL: ${DEFAULT_ADMIN_EMAIL:?}
+      CORS_ORIGINS: '["https://${DOMAIN:?}"]'
+      AUDIO_STORAGE_DIR: /app/storage/audio
+      TTS_CACHE_DIR: /app/storage/tts
+      LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+      LLM_FALLBACK_ORDER: ${LLM_FALLBACK_ORDER:-groq,gemini}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      STT_PROVIDER: ${STT_PROVIDER:-mock}
+      PRONUNCIATION_PROVIDER: ${PRONUNCIATION_PROVIDER:-mock}
+      AI_DAILY_CALLS: ${AI_DAILY_CALLS:-0}
+      AUTH_PER_MINUTE: ${AUTH_PER_MINUTE:-15}
+      API_PER_MINUTE: ${API_PER_MINUTE:-600}
+    volumes:
+      - speaking_audio:/app/storage/audio
+      - vocabulary_audio:/app/storage/tts
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/v1/ready',timeout=4)"]
+      interval: 8s
+      timeout: 6s
+      retries: 10
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: https://${DOMAIN:?}/api/v1
+    image: projectlearnen-web:${RELEASE:-manual}
+    restart: unless-stopped
+    logging: *logs
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      backend: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 8s
+      timeout: 5s
+      retries: 10
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    logging: *logs
+    environment:
+      DOMAIN: ${DOMAIN:?}
+    ports: ["80:80","443:443"]
+    volumes:
+      - ./deployment/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      frontend: {condition: service_healthy}
+volumes:
+  postgres_data:
+  redis_data:
+  speaking_audio:
+  vocabulary_audio:
+  caddy_data:
+  caddy_config:

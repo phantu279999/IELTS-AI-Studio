@@ -1,0 +1,4 @@
+Welcome to the community garden. The garden opens at nine on Saturday. Please bring a bottle of water. We will meet at the wooden bridge.
+On which day does the garden open? | Saturday | The garden opens at nine on Saturday.
+What should visitors bring a bottle of? | water | Please bring a bottle of water.
+Where will everyone meet? | wooden bridge;the wooden bridge | We will meet at the wooden bridge.

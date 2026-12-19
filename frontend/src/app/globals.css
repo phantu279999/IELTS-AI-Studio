@@ -1,0 +1,551 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: #f8fafc;
+    color: #0f172a;
+  }
+}
+
+/* 3D Flashcard Flip Utilities */
+.perspective-1000 {
+  perspective: 1000px;
+}
+
+.transform-style-3d {
+  transform-style: preserve-3d;
+}
+
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.rotate-y-180 {
+  transform: rotateY(180deg);
+}
+
+:root {
+  --font-inter: "Segoe UI", Arial;
+  --font-merriweather: Georgia;
+}
+
+:focus-visible {
+  outline: 3px solid #6264ce;
+  outline-offset: 3px;
+}
+
+button:disabled {
+  cursor: default
+}
+
+.study-banner {
+  background: #edefff url(/study.svg) no-repeat right 4% center / auto 96%;
+  border-radius: 24px;
+  padding: 28px 32px;
+  color: #252853
+}
+
+.study-banner>div {
+  max-width: 65%
+}
+
+.study-banner h1 {
+  font-size: clamp(1.55rem, 2.5vw, 2rem);
+  font-weight: 750;
+  line-height: 1.22;
+  margin: 8px 0;
+  letter-spacing: -.035em
+}
+
+.study-banner p {
+  color: #50587b;
+  line-height: 1.6
+}
+
+.eyebrow {
+  font-size: 12px;
+  letter-spacing: .09em;
+  color: #4845af;
+  font-weight: 750
+}
+
+.action,
+.soft,
+.skills button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 41px;
+  padding: 9px 14px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35
+}
+
+.action,
+.soft[aria-pressed=true],
+.skills button[aria-pressed=true] {
+  color: white;
+  background: #4c45c6
+}
+
+.action:hover,
+.soft[aria-pressed=true]:hover,
+.skills button[aria-pressed=true]:hover {
+  background: #393493
+}
+
+.action:disabled {
+  opacity: .6
+}
+
+.soft {
+  background: #f0f1fc;
+  color: #403e97
+}
+
+/*.study-banner .soft {*/
+/*  background: white*/
+/*}*/
+
+.skills {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px
+}
+
+.skills button {
+  background: white;
+  border: 1px solid #dce3ef;
+  color: #343e59;
+  min-height: 54px;
+  padding: 8px
+}
+
+.skills button svg {
+  flex: none
+}
+
+.skills button:not([aria-pressed=true]) svg {
+  color: #5754bf
+}
+
+.skills button:nth-child(3):not([aria-pressed=true]) svg {
+  color: #008576
+}
+
+.skills button:nth-child(4):not([aria-pressed=true]) svg {
+  color: #bf6615
+}
+
+.soft:hover,
+.skills button:hover {
+  background: #e5e8ff
+}
+
+.paper {
+  min-width: 0;
+  background: white;
+  padding: 24px;
+  border: 1px solid #dfe5f0;
+  border-radius: 20px;
+  box-shadow: 0 3px 8px #232c5805;
+  overflow-wrap: anywhere;
+  line-height: 1.65
+}
+
+.band {
+  background: #4943ba;
+  color: white;
+  border-radius: 20px;
+  padding: 12px 19px;
+  font-size: 32px;
+  font-weight: 750
+}
+
+.feedback {
+  display: grid;
+  grid-template-columns: 1fr 1.12fr;
+  gap: 16px;
+  align-items: start
+}
+
+.feedback .soft {
+  font-size: 13px;
+  padding: 8px 10px
+}
+
+.reading-pane {
+  position: sticky;
+  top: 18px;
+  max-height: calc(100vh - 36px);
+  overflow: auto
+}
+
+.score,
+.note {
+  display: block;
+  width: 100%;
+  padding: 14px;
+  text-align: left;
+  background: #f7f9fd;
+  border: 1px solid #e1e6f1;
+  border-radius: 14px;
+  font-size: 15px
+}
+
+.score {
+  font-size: 13px;
+  height: 100%;
+  line-height: 1.35
+}
+
+.score b {
+  display: block;
+  font-size: 23px;
+  color: #4741bc
+}
+
+.score[aria-pressed=true],
+.score:hover,
+button.note:enabled:hover {
+  border-color: #665fdf;
+  background: #eff0ff
+}
+
+.note q {
+  display: block;
+  color: #4541a1;
+  font-style: italic;
+  margin: 6px 0
+}
+
+.note progress {
+  display: block;
+  width: 100%;
+  height: 9px;
+  margin: 10px 0;
+  accent-color: #0d9380
+}
+
+.paper mark {
+  background: #ffec99;
+  color: #563408;
+  border-radius: 4px;
+  scroll-margin: 100px
+}
+
+@media(max-width:1160px) {
+  .skills {
+    grid-template-columns: repeat(3, 1fr)
+  }
+
+  .study-banner {
+    background-size: 32% auto
+  }
+}
+
+@media(max-width:1090px) {
+  .feedback {
+    grid-template-columns: 1fr
+  }
+
+  .reading-pane {
+    position: static;
+    max-height: 48vh
+  }
+}
+
+@media(max-width:680px) {
+  .study-banner {
+    background-image: none;
+    padding: 21px
+  }
+
+  .study-banner>div {
+    max-width: none
+  }
+
+  .paper {
+    padding: 16px
+  }
+
+  .skills {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px
+  }
+
+  .skills button {
+    min-height: 44px
+  }
+
+  .feedback .soft {
+    flex-grow: 1
+  }
+
+  .action,
+  .soft {
+    font-size: 13px;
+    padding: 9px 11px
+  }
+}
+
+.voc {
+  overflow-wrap: anywhere
+}
+
+.voc input:not([type=checkbox]),
+.voc textarea,
+.voc select {
+  max-width: 100%;
+  min-width: 0;
+  border: 1px solid #d7deeb;
+  background: white;
+  color: #192542;
+  border-radius: 11px;
+  font-size: 15px;
+  padding: 10px 12px;
+  line-height: 1.4
+}
+
+.voc textarea,
+.voc input:not([type=checkbox]) {
+  width: 100%
+}
+
+.voc label input:not([type=checkbox]) {
+  display: block;
+  margin-top: 5px
+}
+
+.voc select {
+  font-size: 14px
+}
+
+.voc input[type=checkbox],
+.voc progress {
+  accent-color: #5046ca
+}
+
+.voc progress {
+  width: 100%;
+  height: 10px
+}
+
+.voc button:disabled {
+  opacity: .55
+}
+
+.voc [role=alert] {
+  color: #ae253c
+}
+
+.voc .study-face {
+  padding: clamp(18px, 5vw, 56px) 20px;
+  text-align: center;
+  background: linear-gradient(150deg, #f5f6ff, #eef3ff);
+  border-radius: 16px;
+  border: 1px solid #dbe3fc
+}
+
+.voc .study-face .soft {
+  background: #fff
+}
+
+.voc .study-face .soft[aria-pressed=true] {
+  background: #4c45c6
+}
+
+.voc .study-face form input {
+  flex-basis: 150px
+}
+
+.voc input[placeholder="Tìm bộ từ…"] {
+  max-width: 260px
+}
+
+.school {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr)
+}
+
+.school h2 {
+  font-size: 19px;
+  font-weight: 750;
+  letter-spacing: -.025em
+}
+
+.school .paper,
+.school fieldset {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr)
+}
+
+.school label {
+  font-size: 14px;
+  color: #384361;
+  font-weight: 550
+}
+
+.school label :is(select, textarea) {
+  display: block;
+  width: 100%;
+  margin-top: 5px
+}
+
+.school :is(select, textarea, input) {
+  font-weight: 400
+}
+
+.school input[type=checkbox] {
+  width: 17px;
+  height: 17px;
+  vertical-align: middle;
+  margin-right: 6px
+}
+
+.school .line {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap
+}
+
+.school .muted {
+  font-size: 14px;
+  color: #596789
+}
+
+.school .tag {
+  border-radius: 8px;
+  padding: 4px 9px;
+  background: #ecf1ff;
+  color: #4338a6;
+  font-size: 13px;
+  font-weight: 650
+}
+
+.school .good {
+  background: #ddf8f1;
+  color: #006955
+}
+
+.school .warning {
+  background: #fff1d9;
+  color: #8e4609
+}
+
+.school .signal {
+  position: sticky;
+  top: 8px;
+  z-index: 25;
+  border-radius: 12px;
+  padding: 11px 16px;
+  background: #243361;
+  color: white
+}
+
+.school .cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(245px, 100%), 1fr));
+  gap: 14px
+}
+
+.school .metric {
+  display: block;
+  background: #f0f4fb;
+  border-radius: 14px;
+  padding: 14px
+}
+
+.school .metric b {
+  display: block;
+  font-size: 26px;
+  color: #403da0
+}
+
+.school .list {
+  display: grid;
+  gap: 10px;
+  max-height: 380px;
+  overflow: auto
+}
+
+.school summary {
+  cursor: pointer;
+  font-weight: 650;
+  color: #3e3993
+}
+
+.school .lesson {
+  position: relative;
+  overflow: hidden;
+  border-top: 5px solid #5654c6
+}
+
+.school .lesson:nth-child(3n+2) {
+  border-color: #009b89
+}
+
+.school .lesson:nth-child(3n) {
+  border-color: #db9227
+}
+
+.school .lesson:hover {
+  box-shadow: 0 6px 18px #10185312
+}
+
+.school .lesson img {
+  height: 108px;
+  width: 100%;
+  object-fit: cover;
+  border-radius: 12px
+}
+
+.school .note {
+  display: grid;
+  gap: 8px
+}
+
+.school audio {
+  width: 100%;
+  max-width: 520px
+}
+
+.school .soft[aria-pressed=true] {
+  background: #4338a6;
+  color: white
+}
+
+.school .action,
+.school .soft {
+  width: fit-content
+}
+
+.school td,
+.school th {
+  padding: 10px 12px;
+  border-bottom: 1px solid #e4e8ef;
+  text-align: left;
+  white-space: nowrap
+}
+
+.school .note img {
+  max-height: 440px;
+  object-fit: contain
+}
