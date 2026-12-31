@@ -23,6 +23,7 @@ export const decks={
   parse:(file:File)=>{const form=new FormData();form.append("file",file);return requestMultipart<Entry[]>("/decks/parse",form)},
   generate:(words:string[],use_ai=true,context="")=>request<{entries:Entry[];cached:number}>("/decks/generate",send({words,context,use_ai})),
   extract:(text:string,use_ai:boolean)=>request<string[]>("/decks/extract",send({text,use_ai})),
+  lookup:(text:string,context="")=>request<Entry & {source?:string}>("/decks/lookup",send({text,context})),
   audio:(text:string,locale:string)=>request<{audio:string;cached:boolean}>("/decks/speech",send({text,locale}))
 };
 export const deckPath=(id:string)=>"/vocabulary/deck/"+id;

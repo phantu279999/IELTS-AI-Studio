@@ -76,3 +76,22 @@ async def test_speech(api_client,auth_headers,monkeypatch,tmp_path):
     for hit in (False,True):
         r = await api_client.post(p+"/speech",headers=auth_headers,json=dict(text="sustainable development"))
         assert r.json()["audio"].startswith("data:audio/wav;base64,UklGR") and r.json()["cached"] is hit
+
+
+async def test_lookup_word_or_phrase(api_client,monkeypatch):
+    async def fake_translate(_client, text):
+        return f"nghĩa của {text}"
+
+    async def fake_dict(_client, word):
+        return dict(ipa="/test/", part_of_speech="noun", definition="a sample test", example_sentence="This is a test.", synonyms="trial")
+
+    monkeypatch.setattr(decks, "_fetch_google_translate_vi", fake_translate)
+    monkeypatch.setattr(decks, "_fetch_dictionary_en", fake_dict)
+
+    r = await api_client.post(p+"/lookup", json=dict(text="resilience", context="Urban resilience matters."))
+    assert r.status_code == 200, r.text
+    data = r.json()
+    assert data["word"] == "resilience"
+    assert data["meaning_vi"] == "nghĩa của resilience"
+    assert data["ipa"] == "/test/"
+    assert data["source"] == "online"

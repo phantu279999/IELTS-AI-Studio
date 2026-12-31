@@ -267,6 +267,19 @@ class UploadAudioResponse(BaseModel):
     filename: str
 
 
+class GenerateListeningAudioRequest(BaseModel):
+    text: str = Field(..., min_length=2, max_length=15000)
+    voice: str = Field(default="en-GB-SoniaNeural", max_length=64)
+    rate: float = Field(default=1.0, ge=0.75, le=1.5)
+
+
+class GenerateListeningAudioResponse(BaseModel):
+    audio_url: str
+    filename: str
+    engine: Literal["edge-tts", "espeak-ng"]
+    voice: str
+
+
 class ReviewApproveRequest(BaseModel):
     is_official: bool = False
 

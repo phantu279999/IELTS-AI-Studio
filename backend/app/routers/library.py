@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import logging
 import math
 import re
 import uuid
 from typing import Any, Literal
+
+logger = logging.getLogger(__name__)
 
 from fastapi import APIRouter, Body, Depends, File, HTTPException, Query, UploadFile
 from sqlalchemy import and_, desc, or_, select
@@ -15,6 +18,7 @@ from app.auth.dependencies import (
     require_admin,
 )
 from app.database import get_db
+from app.engines.listening_tts import synthesize_listening_audio
 from app.visuals import save_visual, visual_fields
 from app.models.entities import (
     ExamSession,
@@ -33,6 +37,8 @@ from app.schemas.library import (
     AdminSpeakingQuestionInput,
     BulkImportResponse,
     CompletionStatus,
+    GenerateListeningAudioRequest,
+    GenerateListeningAudioResponse,
     LibraryFacets,
     LibraryMaterialItem,
     LibraryMaterialsResponse,
@@ -310,6 +316,29 @@ async def _create_single_material(
         payload.popularity_count if isinstance(payload, AdminMaterialUpsertRequest) else 0
     )
 
+    resolved_audio_url = (payload.audio_url or "").strip() or None
+    if (
+        payload.skill == "listening"
+        and not resolved_audio_url
+        and payload.transcript
+        and len(payload.transcript.strip()) >= 2
+    ):
+        try:
+            tts_result = await synthesize_listening_audio(payload.transcript)
+            storage_session = (
+                f"user_{resolved_owner_id}" if resolved_owner_id else "admin_uploads"
+            )
+            tts_filename = f"auto_tts_{uuid.uuid4().hex[:10]}{tts_result.extension}"
+            stored_audio = await get_audio_storage().save(
+                session_id=storage_session,
+                filename=tts_filename,
+                data=tts_result.audio_bytes,
+                mime_type=tts_result.mime_type,
+            )
+            resolved_audio_url = stored_audio.audio_url
+        except Exception as exc:
+            logger.warning("Auto-TTS during listening material creation failed: %s", exc)
+
     test = ExamTest(
         slug=slug,
         title=payload.title,
@@ -329,7 +358,7 @@ async def _create_single_material(
         popularity_count=resolved_popularity,
         passage_title=payload.passage_title,
         passage_content=payload.passage_content,
-        audio_url=payload.audio_url,
+        audio_url=resolved_audio_url,
         transcript=payload.transcript,
         task1_prompt=payload.task1_prompt,
         task1_min_words=payload.task1_min_words,
@@ -782,6 +811,38 @@ async def upload_my_audio(
     return UploadAudioResponse(audio_url=stored.audio_url, filename=stored.filename)
 
 
+@my_materials_router.post("/generate-audio", response_model=GenerateListeningAudioResponse)
+async def generate_my_audio(
+    payload: GenerateListeningAudioRequest,
+    current_user: User = Depends(get_current_active_user),
+) -> GenerateListeningAudioResponse:
+    try:
+        result = await synthesize_listening_audio(
+            text=payload.text,
+            voice=payload.voice,
+            rate=payload.rate,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+    filename = f"user_tts_{uuid.uuid4().hex[:10]}{result.extension}"
+    storage = get_audio_storage()
+    stored = await storage.save(
+        session_id=f"user_{current_user.id}",
+        filename=filename,
+        data=result.audio_bytes,
+        mime_type=result.mime_type,
+    )
+    return GenerateListeningAudioResponse(
+        audio_url=stored.audio_url,
+        filename=stored.filename,
+        engine=result.engine,
+        voice=result.voice,
+    )
+
+
 @my_materials_router.get("/{material_id}", response_model=AdminMaterialDetailResponse)
 async def get_my_material(
     material_id: str,
@@ -1082,6 +1143,37 @@ async def upload_admin_audio(
         mime_type=mime_type,
     )
     return UploadAudioResponse(audio_url=stored.audio_url, filename=stored.filename)
+
+
+@admin_router.post("/generate-audio", response_model=GenerateListeningAudioResponse)
+async def generate_admin_audio(
+    payload: GenerateListeningAudioRequest,
+) -> GenerateListeningAudioResponse:
+    try:
+        result = await synthesize_listening_audio(
+            text=payload.text,
+            voice=payload.voice,
+            rate=payload.rate,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+    filename = f"admin_tts_{uuid.uuid4().hex[:10]}{result.extension}"
+    storage = get_audio_storage()
+    stored = await storage.save(
+        session_id="admin_uploads",
+        filename=filename,
+        data=result.audio_bytes,
+        mime_type=result.mime_type,
+    )
+    return GenerateListeningAudioResponse(
+        audio_url=stored.audio_url,
+        filename=stored.filename,
+        engine=result.engine,
+        voice=result.voice,
+    )
 
 
 @admin_router.get("/{material_id}", response_model=AdminMaterialDetailResponse)

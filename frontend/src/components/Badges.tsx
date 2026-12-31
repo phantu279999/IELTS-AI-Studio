@@ -188,8 +188,8 @@ export function UnofficialEstimateBadge({
     <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800">
       <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
       {compact
-        ? "Unofficial (is_official: false)"
-        : "Unofficial Practice Estimate (is_official: false)"}
+        ? "Điểm luyện tập ước tính"
+        : "Điểm luyện tập ước tính (không chính thức)"}
     </span>
   );
 }

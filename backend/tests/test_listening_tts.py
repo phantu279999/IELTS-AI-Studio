@@ -95,3 +95,43 @@ async def test_generate_audio_endpoints_admin_and_user(api_client, monkeypatch):
     user_data = user_resp.json()
     assert user_data["engine"] == "edge-tts"
     assert "/api/v1/speaking/audio/user_" in user_data["audio_url"]
+
+
+@pytest.mark.asyncio
+async def test_import_listening_json_auto_generates_audio(api_client, monkeypatch):
+    fake_mp3 = b"ID3" + b"\x22" * 256
+    called_voices: list[str] = []
+
+    async def fake_edge(text: str, voice: str, rate: float, timeout_seconds: float = 60.0) -> bytes:
+        called_voices.append(voice)
+        assert "Clerk:" not in text
+        return fake_mp3
+
+    monkeypatch.setattr(listening_tts, "_synthesize_with_edge_tts", fake_edge)
+
+    login = await api_client.post(
+        "/api/v1/auth/login",
+        json={"identifier": "admin@ielts.local", "password": "Admin123456!"},
+    )
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    imp = await api_client.post(
+        "/api/v1/my-materials/import-json",
+        headers=headers,
+        json={
+            "title": "Auto-TTS Multi-Speaker Listening",
+            "skill": "listening",
+            "duration_minutes": 15,
+            "audio_url": None,
+            "transcript": "[00:00] Narrator: Part 1.\n[00:05] Clerk: Good morning.\n[00:10] Caller: Hello there.",
+            "questions": [],
+        },
+    )
+    assert imp.status_code == 201, imp.text
+    item_id = imp.json()["items"][0]["id"]
+
+    detail = await api_client.get(f"/api/v1/my-materials/{item_id}", headers=headers)
+    assert detail.status_code == 200
+    audio_url = detail.json()["audio_url"]
+    assert audio_url and "/api/v1/speaking/audio/user_" in audio_url
+    assert len(set(called_voices)) >= 2

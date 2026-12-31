@@ -3,7 +3,7 @@ import {storeDraft,syncDraft,recover} from "@/lib/drafts";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { AlertCircle, ArrowLeft, BookOpen, Loader2 } from "lucide-react";
+import { AlertCircle, ArrowLeft, Loader2 } from "lucide-react";
 import {
   getSessionDetail,
   getTest,
@@ -18,7 +18,10 @@ import type {
 import { ExamHeader, type SaveState } from "@/components/exam/ExamHeader";
 import { QuestionList } from "@/components/exam/QuestionList";
 import { AudioPlayer } from "@/components/exam/AudioPlayer";
+import { ListeningExamWorkspace } from "@/components/exam/ListeningExamWorkspace";
 import { ObjectiveResultsView } from "@/components/exam/ObjectiveResultsView";
+import { ReadingPassageAnnotator } from "@/components/exam/ReadingPassageAnnotator";
+import { ResizableReadingSplit } from "@/components/exam/ResizableReadingSplit";
 
 interface ObjectiveExamRoomProps {
   sessionId: string;
@@ -207,8 +210,24 @@ export function ObjectiveExamRoom({
 
   if (!session || !test) return null;
 
+  if (skill === "listening" && !result) {
+    return (
+      <ListeningExamWorkspace
+        sessionId={sessionId}
+        session={session}
+        test={test}
+        answers={answers}
+        saveState={saveState}
+        error={error}
+        isSubmitting={isSubmitting}
+        onAnswerChange={handleAnswerChange}
+        onSubmit={() => void handleSubmit()}
+      />
+    );
+  }
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-2.5 sm:space-y-5">
       <ExamHeader
         title={test.title}
         subtitle={`${skill === "reading" ? "Academic Reading" : "Listening"} • ${
@@ -240,41 +259,32 @@ export function ObjectiveExamRoom({
           transcript={test.transcript}
         />
       ) : skill === "reading" ? (
-        /* Split-screen Reading Layout */
-        <div className="grid gap-6 lg:grid-cols-12">
-          <article className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8 lg:col-span-7 lg:max-h-[calc(100vh-10rem)] lg:overflow-y-auto">
-            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-blue-700">
-              <BookOpen className="h-3.5 w-3.5" />
-              <span>Reading Passage</span>
-            </div>
-            <h2 className="font-serif text-2xl font-bold tracking-tight text-slate-900">
-              {test.passage_title || test.title}
-            </h2>
-            <div className="mt-5 space-y-5 font-serif text-[16px] leading-8 text-slate-800">
-              {(test.passage_content || "No passage content provided.")
-                .split(/\n\s*\n/)
-                .map((para, idx) => (
-                  <p key={idx} className="whitespace-pre-line">
-                    {para.trim()}
-                  </p>
-                ))}
-            </div>
-          </article>
-
-          <div className="lg:col-span-5 lg:max-h-[calc(100vh-10rem)] lg:overflow-y-auto lg:pr-1">
+        /* Resizable Split-screen Reading Layout (Vertical on Mobile, Horizontal on Desktop) */
+        <ResizableReadingSplit
+          passage={
+            <ReadingPassageAnnotator
+              sessionId={sessionId}
+              title={test.passage_title || test.title}
+              content={test.passage_content || "No passage content provided."}
+              readOnly={session.is_locked}
+            />
+          }
+          questions={
             <QuestionList
+              sessionId={sessionId}
               questions={test.questions || []}
               answers={answers}
               disabled={session.is_locked}
               onChange={handleAnswerChange}
             />
-          </div>
-        </div>
+          }
+        />
       ) : (
         /* Listening Layout: Audio Player + Questions */
         <div className="mx-auto max-w-4xl space-y-6">
           <AudioPlayer audioUrl={test.audio_url} transcript={test.transcript} />
           <QuestionList
+            sessionId={sessionId}
             questions={test.questions || []}
             answers={answers}
             disabled={session.is_locked}

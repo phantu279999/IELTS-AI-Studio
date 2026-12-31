@@ -6,8 +6,10 @@ import hashlib
 import json
 import secrets
 from typing import Literal
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+import httpx
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select, delete, func, case
 from sqlalchemy.exc import IntegrityError
@@ -86,6 +88,11 @@ class Passage(Clean):
 
 class Extracted(BaseModel):
     terms:list[str]
+
+
+class LookupRequest(Clean):
+    text:str=Field(min_length=1,max_length=1000)
+    context:str=Field(default="",max_length=1200)
 
 
 def norm(s):
@@ -245,6 +252,115 @@ async def generate(payload:Generate,user:User=AUTH,db:AsyncSession=DB):
         except IntegrityError:
             await db.rollback()
     return dict(entries=[{**found[k],"word":w} for k,w in wanted.items() if k in found],cached=cached)
+
+
+async def _fetch_google_translate_vi(client:httpx.AsyncClient,text:str)->str:
+    try:
+        resp=await client.get(
+            "https://translate.googleapis.com/translate_a/single",
+            params={"client":"gtx","sl":"en","tl":"vi","dt":"t","q":text},
+        )
+        if resp.status_code!=200:
+            return ""
+        data=resp.json()
+        if isinstance(data,list) and data and isinstance(data[0],list):
+            return "".join(str(seg[0]) for seg in data[0] if isinstance(seg,list) and seg and seg[0]).strip()
+    except Exception:
+        return ""
+    return ""
+
+
+async def _fetch_dictionary_en(client:httpx.AsyncClient,word:str)->dict:
+    if len(word)>48 or len(word.split())>2:
+        return {}
+    try:
+        resp=await client.get(f"https://api.dictionaryapi.dev/api/v2/entries/en/{quote(word.lower())}")
+        if resp.status_code!=200:
+            return {}
+        data=resp.json()
+        if not isinstance(data,list) or not data:
+            return {}
+        entry=data[0]
+        ipa=entry.get("phonetic") or ""
+        if not ipa:
+            for ph in entry.get("phonetics") or []:
+                if ph.get("text"):
+                    ipa=ph["text"]
+                    break
+        part_of_speech=""
+        definition=""
+        example=""
+        synonyms:list[str]=[]
+        for meaning in entry.get("meanings") or []:
+            if not part_of_speech and meaning.get("partOfSpeech"):
+                part_of_speech=meaning["partOfSpeech"]
+            for s in meaning.get("synonyms") or []:
+                if s and s not in synonyms:
+                    synonyms.append(s)
+            for d in meaning.get("definitions") or []:
+                if not definition and d.get("definition"):
+                    definition=d["definition"]
+                if not example and d.get("example"):
+                    example=d["example"]
+                for s in d.get("synonyms") or []:
+                    if s and s not in synonyms:
+                        synonyms.append(s)
+        return dict(
+            ipa=ipa[:200],
+            part_of_speech=part_of_speech[:100],
+            definition=definition[:800],
+            example_sentence=example[:800],
+            synonyms=", ".join(synonyms[:6])[:500],
+        )
+    except Exception:
+        return {}
+
+
+@router.post("/lookup")
+async def lookup_word_or_phrase(payload:LookupRequest,db:AsyncSession=DB):
+    raw_text=payload.text.strip()
+    key=norm(raw_text)
+    if len(raw_text)<=128:
+        row=await db.scalar(select(VocabularyWord).where(func.lower(VocabularyWord.word)==key))
+        if row:
+            return dict(
+                word=raw_text,
+                meaning_vi=row.meaning_vi or "",
+                ipa=row.ipa or "",
+                part_of_speech=row.part_of_speech or "",
+                definition="",
+                example_sentence=row.example_sentence or "",
+                collocations=", ".join(row.collocations_json or []),
+                synonyms="",
+                topic=row.topic or "",
+                source="library",
+            )
+        prompt=(ROOT/"vocabulary.txt").read_text(encoding="utf8")
+        cached=await db.get(DictionaryEntry,digest(prompt,key))
+        if cached and isinstance(cached.fields,dict):
+            return {**cached.fields,"word":raw_text,"source":"cache"}
+
+    async with httpx.AsyncClient(timeout=6.0,follow_redirects=True) as client:
+        translated,dict_info=await asyncio.gather(
+            _fetch_google_translate_vi(client,raw_text),
+            _fetch_dictionary_en(client,raw_text),
+        )
+
+    if not translated and not dict_info:
+        raise HTTPException(503,"Không kết nối được từ điển trực tuyến. Hãy thử dùng AI tra theo ngữ cảnh hoặc nhập nghĩa thủ công.")
+
+    return dict(
+        word=raw_text,
+        meaning_vi=translated,
+        ipa=dict_info.get("ipa",""),
+        part_of_speech=dict_info.get("part_of_speech",""),
+        definition=dict_info.get("definition",""),
+        example_sentence=dict_info.get("example_sentence",""),
+        collocations="",
+        synonyms=dict_info.get("synonyms",""),
+        topic="",
+        source="online",
+    )
 
 
 @router.get("/{deck_id}")

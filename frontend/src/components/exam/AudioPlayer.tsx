@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Pause, Play, Square, Volume2, VolumeX } from "lucide-react";
+import { Pause, Play, RotateCcw, RotateCw, Square, Volume2, VolumeX } from "lucide-react";
 import { API_BASE_URL } from "@/lib/api";
 
 export function resolveAudioUrl(url?: string | null): string | null {
@@ -36,6 +36,7 @@ export function AudioPlayer({ audioUrl, transcript }: AudioPlayerProps) {
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [speed, setSpeed] = useState<number>(1);
+  const [skipStep, setSkipStep] = useState<5 | 10>(5);
   const [audioError, setAudioError] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
 
@@ -79,6 +80,18 @@ export function AudioPlayer({ audioUrl, transcript }: AudioPlayerProps) {
     if (!audioRef.current) return;
     audioRef.current.currentTime = val;
     setCurrentTime(val);
+  };
+
+  const handleSkip = (deltaSeconds: number) => {
+    if (!audioRef.current || audioError) return;
+    const el = audioRef.current;
+    const maxDur =
+      Number.isFinite(el.duration) && el.duration > 0 ? el.duration : duration;
+    const rawNext = (el.currentTime || 0) + deltaSeconds;
+    const clamped =
+      maxDur > 0 ? Math.max(0, Math.min(maxDur, rawNext)) : Math.max(0, rawNext);
+    el.currentTime = clamped;
+    setCurrentTime(clamped);
   };
 
   const toggleReadAloud = () => {
@@ -150,6 +163,38 @@ export function AudioPlayer({ audioUrl, transcript }: AudioPlayerProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {/* Quick Skip -5s/+5s or -10s/+10s */}
+          <div className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 p-0.5">
+            <button
+              type="button"
+              disabled={!resolvedAudioUrl || audioError}
+              onClick={() => handleSkip(-skipStep)}
+              title={`Tua lùi ${skipStep} giây`}
+              className="inline-flex items-center gap-0.5 rounded-md bg-white px-2 py-1 font-mono text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              <RotateCcw className="h-3 w-3" />
+              <span>-{skipStep}s</span>
+            </button>
+            <button
+              type="button"
+              disabled={!resolvedAudioUrl || audioError}
+              onClick={() => handleSkip(skipStep)}
+              title={`Tua nhanh ${skipStep} giây`}
+              className="inline-flex items-center gap-0.5 rounded-md bg-white px-2 py-1 font-mono text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              <span>+{skipStep}s</span>
+              <RotateCw className="h-3 w-3" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setSkipStep((s) => (s === 5 ? 10 : 5))}
+              title="Đổi bước tua giữa 5 giây và 10 giây"
+              className="rounded-md px-2 py-1 font-mono text-[11px] font-bold text-indigo-700 hover:bg-indigo-50"
+            >
+              {skipStep}s
+            </button>
+          </div>
+
           {/* Speed selector */}
           <div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5">
             {SPEEDS.map((s) => (

@@ -139,6 +139,7 @@ export function JsonImportModal({
           ? await importMyMaterialsJson(parsed)
           : await importAdminMaterialsJson(parsed);
       setResult(res);
+      setJsonText("");
       onImported();
     } catch (err) {
       setError(
@@ -151,8 +152,17 @@ export function JsonImportModal({
     }
   };
 
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) {
+      setJsonText("");
+      setError(null);
+      setResult(null);
+    }
+    onOpenChange(nextOpen);
+  };
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto bg-white">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-lg font-semibold text-slate-900">
@@ -188,9 +198,11 @@ export function JsonImportModal({
                   type="file"
                   accept=".json,application/json"
                   className="hidden"
-                  onChange={(e) =>
-                    void handleFileUpload(e.target.files?.[0] || null)
-                  }
+                  onChange={(e) => {
+                    const file = e.target.files?.[0] || null;
+                    e.target.value = "";
+                    void handleFileUpload(file);
+                  }}
                 />
               </label>
             </div>
@@ -207,6 +219,7 @@ export function JsonImportModal({
             onChange={(e) => {
               setJsonText(e.target.value);
               setError(null);
+              if (result) setResult(null);
             }}
             placeholder='{"materials": [{ "title": "...", "skill": "reading", ... }]}'
             className="font-mono text-xs leading-relaxed bg-slate-50/50"
@@ -244,7 +257,7 @@ export function JsonImportModal({
           <Button
             type="button"
             variant="ghost"
-            onClick={() => onOpenChange(false)}
+            onClick={() => handleOpenChange(false)}
             disabled={submitting}
           >
             Đóng

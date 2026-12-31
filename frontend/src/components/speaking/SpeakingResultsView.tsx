@@ -152,7 +152,7 @@ export function SpeakingResultsView({
                 : "N/A"}
             </p>
             <p className="mt-1 text-xs text-slate-300">
-              is_official: {String(result.is_official ?? false)}
+              {result.is_official ? "Điểm chính thức" : "Điểm luyện tập tham khảo"}
             </p>
           </div>
 

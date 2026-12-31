@@ -65,28 +65,30 @@ export function ExamHeader({
   const isLowTime = !!deadline && !isLocked && remainingSeconds <= 300;
 
   return (
-    <div className="sticky top-0 z-30 -mx-4 border-b border-slate-200 bg-white/95 px-4 py-3.5 shadow-sm backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
-      {saveState==="error"&&!isLocked&&<p role="alert" className="text-center text-amber-800">Chưa đồng bộ. Đang thử lưu lại khi có mạng.</p>}
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
+    <div className="sticky top-0 z-30 -mx-4 border-b border-slate-200 bg-white/95 px-3 py-2 shadow-sm backdrop-blur sm:-mx-6 sm:px-6 sm:py-3 lg:-mx-8 lg:px-8">
+      {saveState==="error"&&!isLocked&&<p role="alert" className="mb-1 text-center text-xs text-amber-800">Chưa đồng bộ. Đang thử lưu lại khi có mạng.</p>}
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 sm:gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
           <Link
             href="/"
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 sm:h-9 sm:w-9"
             title="Back to Dashboard"
           >
             <ArrowLeft className="h-4 w-4" />
           </Link>
           <div className="min-w-0">
-            <h1 className="truncate text-base font-semibold text-slate-900 sm:text-lg">
+            <h1 className="truncate text-sm font-semibold text-slate-900 sm:text-lg">
               {title}
             </h1>
             {subtitle && (
-              <p className="truncate text-xs text-slate-500">{subtitle}</p>
+              <p className="hidden truncate text-xs text-slate-500 sm:block">
+                {subtitle}
+              </p>
             )}
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
           {/* Auto-save indicator */}
           {!isLocked && (
             <div className="hidden items-center gap-1.5 text-xs font-medium sm:flex">
@@ -110,7 +112,7 @@ export function ExamHeader({
 
           {/* Countdown Timer */}
           <div
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 font-mono text-sm font-semibold ${
+            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 font-mono text-xs font-semibold sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-sm ${
               isLocked
                 ? "border-slate-200 bg-slate-100 text-slate-600"
                 : isLowTime
@@ -120,12 +122,12 @@ export function ExamHeader({
           >
             {isLocked ? (
               <>
-                <Lock className="h-3.5 w-3.5" />
+                <Lock className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                 <span>Đã khóa</span>
               </>
             ) : (
               <>
-                <Clock className="h-3.5 w-3.5" />
+                <Clock className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                 <span>{deadline?formatTimer(remainingSeconds):mode==="learn"?"Học":"Tự luyện"}</span>
               </>
             )}
@@ -136,17 +138,18 @@ export function ExamHeader({
               type="button"
               disabled={isSubmitting}
               onClick={onSubmit}
-              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-medium text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 disabled:cursor-not-allowed disabled:opacity-60 sm:gap-2 sm:rounded-xl sm:px-4 sm:py-2 sm:text-sm"
             >
               {isSubmitting ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>Đang chấm…</span>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin sm:h-4 sm:w-4" />
+                  <span className="hidden sm:inline">Đang chấm…</span>
                 </>
               ) : (
                 <>
-                  <Send className="h-4 w-4" />
-                  <span>{submitLabel}</span>
+                  <Send className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                  <span className="sm:hidden">Nộp</span>
+                  <span className="hidden sm:inline">{submitLabel}</span>
                 </>
               )}
             </button>
